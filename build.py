@@ -37,6 +37,7 @@ body{font:16px/1.5 system-ui,sans-serif;max-width:640px;margin:auto;padding:24px
 ul{list-style:none;padding:0}
 li{padding:12px 0;border-bottom:1px solid #8884}
 time{display:block;opacity:.6;font-size:14px}
+.status{margin-left:8px;font-size:13px;opacity:.6}
 .new a::after{content:"NEW";margin-left:8px;font-size:12px;color:#e69500}
 </style></head><body>
 <h1>SkyBlock Patch Tracker</h1>
@@ -52,6 +53,24 @@ try {
   if (last) items.forEach(li => li.classList.toggle("new", Number(li.dataset.t) > last));
   localStorage.setItem("last", Math.max(...items.map(li => Number(li.dataset.t))));
 } catch (e) {}
+
+// "opened" means the link was clicked on this site, in this browser.
+let opened = [];
+try { opened = JSON.parse(localStorage.getItem("opened")) || []; } catch (e) {}
+document.querySelectorAll("li a").forEach(a => {
+  const label = document.createElement("span");
+  label.className = "status";
+  label.textContent = opened.includes(a.href) ? "opened" : "not opened";
+  a.after(label);
+  const mark = e => {
+    if (e.button > 1) return;  // right click does not open the post
+    label.textContent = "opened";
+    if (!opened.includes(a.href)) opened.push(a.href);
+    try { localStorage.setItem("opened", JSON.stringify(opened)); } catch (e) {}
+  };
+  a.addEventListener("click", mark);
+  a.addEventListener("auxclick", mark);
+});
 </script>
 </body></html>
 """
