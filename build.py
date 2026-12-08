@@ -1,26 +1,62 @@
-name: Update patch notes
-on:
-  schedule:
-    - cron: "17 * * * *"   # every hour
-  workflow_dispatch:
-  push:
-permissions:
-  contents: read
-  pages: write
-  id-token: write
-concurrency:
-  group: pages
-jobs:
-  deploy:
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
-    steps:
-      - uses: actions/checkout@v4
-      - run: python3 build.py
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: public
-      - id: deploy
-        uses: actions/deploy-pages@v4
+"""Fetch the SkyBlock Patch Notes feed and write public/index.html."""
+import html
+import os
+import pathlib
+import urllib.request
+import xml.etree.ElementTree as ET
+from email.utils import parsedate_to_datetime
+
+FEED = os.environ.get("FEED_URL", "https://hypixel.net/forums/skyblock-patch-notes.158/index.rss")
+
+req = urllib.request.Request(FEED, headers={"User-Agent": "skyblock-patch-tracker/1.0"})
+with urllib.request.urlopen(req, timeout=30) as res:
+    root = ET.fromstring(res.read())
+
+posts = []
+for item in root.iter("item"):
+    link = item.findtext("link", "")
+    if link.startswith("https://"):
+        posts.append((parsedate_to_datetime(item.findtext("pubDate")), item.findtext("title", "Untitled"), link))
+if not posts:
+    raise SystemExit("Feed has no posts; keeping the old page.")
+posts.sort(reverse=True)
+
+rows = "\n".join(
+    f'<li data-t="{int(d.timestamp())}"><a href="{html.escape(u)}">{html.escape(t)}</a>'
+    f'<time>{d:%d %b %Y}</time></li>'
+    for d, t, u in posts
+)
+
+page = """<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SkyBlock Patch Tracker</title>
+<style>
+:root{color-scheme:light dark}
+body{font:16px/1.5 system-ui,sans-serif;max-width:640px;margin:auto;padding:24px 16px}
+ul{list-style:none;padding:0}
+li{padding:12px 0;border-bottom:1px solid #8884}
+time{display:block;opacity:.6;font-size:14px}
+.new a::after{content:"NEW";margin-left:8px;font-size:12px;color:#e69500}
+</style></head><body>
+<h1>SkyBlock Patch Tracker</h1>
+<p>Unofficial. Source: Hypixel forums.</p>
+<ul>
+__ROWS__
+</ul>
+<script>
+// Mark posts published since your last visit.
+try {
+  const last = Number(localStorage.getItem("last")) || 0;
+  const items = [...document.querySelectorAll("li")];
+  if (last) items.forEach(li => li.classList.toggle("new", Number(li.dataset.t) > last));
+  localStorage.setItem("last", Math.max(...items.map(li => Number(li.dataset.t))));
+} catch (e) {}
+</script>
+</body></html>
+"""
+
+out = pathlib.Path("public")
+out.mkdir(exist_ok=True)
+(out / "index.html").write_text(page.replace("__ROWS__", rows), encoding="utf-8")
+print(f"Wrote {len(posts)} posts.")
