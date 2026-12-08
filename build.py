@@ -31,10 +31,10 @@ page = """<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>SkyBlock Patch Tracker</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400..700&display=swap">
 <style>
+@font-face{font-family:Monocraft;src:url("https://cdn.jsdelivr.net/gh/IdreesInc/Monocraft@main/dist/Monocraft-ttf/Monocraft.ttf") format("truetype");font-display:swap}
 :root{color-scheme:light dark}
-body{font:18px/1.5 "Pixelify Sans",system-ui,sans-serif;max-width:640px;margin:auto;padding:24px 16px}
+body{font:16px/1.5 Monocraft,monospace;max-width:640px;margin:auto;padding:24px 16px}
 ul{list-style:none;padding:0}
 li{padding:12px 0;border-bottom:1px solid #8884}
 time{display:block;opacity:.6;font-size:14px}
