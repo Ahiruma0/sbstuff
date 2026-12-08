@@ -1,5 +1,6 @@
 """Fetch the SkyBlock Patch Notes feed and write public/index.html."""
 import html
+import itertools
 import os
 import pathlib
 import urllib.request
@@ -21,10 +22,14 @@ if not posts:
     raise SystemExit("Feed has no posts; keeping the old page.")
 posts.sort(reverse=True)
 
-rows = "\n".join(
-    f'<li data-t="{int(d.timestamp())}"><a href="{html.escape(u)}">{html.escape(t)}</a>'
-    f'<time>{d:%d %b %Y}</time></li>'
-    for d, t, u in posts
+# posts are already newest first, so each month is one unbroken group
+sections = "\n".join(
+    f"<h2>{month}</h2>\n<ul>\n" + "\n".join(
+        f'<li data-t="{int(d.timestamp())}"><a href="{html.escape(u)}">{html.escape(t)}</a>'
+        f'<time>{d:%d %b %Y}</time></li>'
+        for d, t, u in group
+    ) + "\n</ul>"
+    for month, group in itertools.groupby(posts, lambda post: f"{post[0]:%B %Y}")
 )
 
 page = """<!doctype html>
@@ -35,7 +40,8 @@ page = """<!doctype html>
 @font-face{font-family:Monocraft;src:url("https://cdn.jsdelivr.net/gh/IdreesInc/Monocraft@main/dist/Monocraft-ttf/Monocraft.ttf") format("truetype");font-display:swap}
 :root{color-scheme:light dark}
 body{font:16px/1.5 Monocraft,monospace;max-width:640px;margin:auto;padding:24px 16px}
-ul{list-style:none;padding:0}
+h2{font-size:20px;margin:32px 0 0;border-bottom:3px solid #8888}
+ul{list-style:none;padding:0;margin:0}
 li{padding:12px 0;border-bottom:1px solid #8884}
 time{display:block;opacity:.6;font-size:14px}
 .status{margin-left:8px;font-size:13px;opacity:.6}
@@ -43,9 +49,7 @@ time{display:block;opacity:.6;font-size:14px}
 </style></head><body>
 <h1>SkyBlock Patch Tracker</h1>
 <p>Unofficial. Source: Hypixel forums.</p>
-<ul>
-__ROWS__
-</ul>
+__SECTIONS__
 <script>
 // Mark posts published since your last visit.
 try {
@@ -78,5 +82,5 @@ document.querySelectorAll("li a").forEach(a => {
 
 out = pathlib.Path("public")
 out.mkdir(exist_ok=True)
-(out / "index.html").write_text(page.replace("__ROWS__", rows), encoding="utf-8")
+(out / "index.html").write_text(page.replace("__SECTIONS__", sections), encoding="utf-8")
 print(f"Wrote {len(posts)} posts.")
